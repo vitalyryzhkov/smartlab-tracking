@@ -767,6 +767,18 @@
     border-color: rgba(84, 181, 120, 0.5);
     color: var(--accent);
   }
+  .calc-result {
+    background: var(--bg-input);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .calc-line { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 14px; color: var(--text-dim); }
+  .calc-line span:last-child { color: var(--text); }
+  .calc-line.calc-total { border-top: 1px solid var(--border-soft); margin-top: 4px; padding-top: 8px; font-size: 16px; font-weight: 600; color: var(--text); }
+  .calc-line.calc-total span:last-child { color: var(--accent); }
   .range-row { display: flex; gap: 8px; }
   .range-cell { flex: 1; }
   .range-cell label { font-size: 12px; color: var(--text-dim); margin-bottom: 4px; display: block; }
@@ -1037,6 +1049,10 @@
           <span class="chevron">›</span>
         </div>
       </div>
+      <div class="settings-row" id="set-calc">
+        <div class="settings-row-label">Калькулятор ЗП</div>
+        <span class="chevron">›</span>
+      </div>
     </div>
 
     <div class="settings-section">
@@ -1141,6 +1157,38 @@
       <button class="btn btn-danger" id="modal-day-delete">Удалить</button>
       <button class="btn btn-secondary" data-close="modal-day">Отмена</button>
       <button class="btn btn-primary" id="modal-day-save">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-calc">
+  <div class="modal">
+    <h2>Калькулятор ЗП</h2>
+    <div class="modal-field">
+      <label>Месяц (норма и ставка за час)</label>
+      <input type="month" id="calc-month">
+    </div>
+    <div class="modal-field">
+      <div class="range-row">
+        <div class="range-cell">
+          <label>Будни, ч</label>
+          <input type="number" id="calc-weekday" min="0" step="0.5" inputmode="decimal">
+        </div>
+        <div class="range-cell">
+          <label>Выходные, ч</label>
+          <input type="number" id="calc-weekend" min="0" step="0.5" inputmode="decimal">
+        </div>
+      </div>
+    </div>
+    <div class="calc-result">
+      <div class="calc-line"><span id="calc-weekday-label">Будни</span><span id="calc-weekday-pay">0 ₴</span></div>
+      <div class="calc-line"><span id="calc-weekend-label">Выходные</span><span id="calc-weekend-pay">0 ₴</span></div>
+      <div class="calc-line calc-total"><span>Итого</span><span id="calc-total">0 ₴</span></div>
+    </div>
+    <div class="modal-hint" id="calc-hint"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="calc-reset" type="button">Сбросить</button>
+      <button class="btn btn-primary" data-close="modal-calc">Закрыть</button>
     </div>
   </div>
 </div>
@@ -1438,7 +1486,9 @@ function fmtOvertimeForChat(h) {
 }
 
 // Build the chat-export text for a given date range (inclusive).
-// Includes only days where overtime > 0 (per user spec).
+// Weekdays: only hours over 8 are reported (per user spec).
+// Weekend/holiday days: all worked hours are extra, so the full hours are
+// reported for any shift length (owner's decision 2026-12-20).
 // Each line: "DD.MM +Nчас note" (note appended only if present).
 function buildChatExportText(fromKey, toKey) {
   const keys = Object.keys(state.entries)
@@ -1446,13 +1496,15 @@ function buildChatExportText(fromKey, toKey) {
     .sort();
   const lines = [];
   keys.forEach(k => {
-    const ot = overtimeHours(k);
-    if (ot <= 0) return;
     const d = keyToDate(k);
+    const h = entryHours(k);
+    const weekendWork = h > 0 && (isWeekend(d) || entryStatus(k) === 'holiday');
+    const ot = weekendWork ? h : overtimeHours(k);
+    if (ot <= 0) return;
     const dd = pad(d.getDate()) + '.' + pad(d.getMonth() + 1);
     const otText = fmtOvertimeForChat(ot);
     const note = entryNote(k);
-    lines.push(dd + ' ' + otText + (note ? ' ' + note : ''));
+    lines.push([dd, otText, note].filter(Boolean).join(' '));
   });
   return lines.join('\n');
 }
@@ -2024,6 +2076,53 @@ document.getElementById('stats-next').addEventListener('click', () => {
 });
 
 // Settings: salary
+/* ---- Pay calculator (hidden in settings, stores nothing) ---- */
+function calcMonth() {
+  const v = document.getElementById('calc-month').value;
+  const mm = /^(\d{4})-(\d{2})$/.exec(v);
+  if (mm) return { y: +mm[1], m: +mm[2] - 1 };
+  const now = new Date();
+  return { y: now.getFullYear(), m: now.getMonth() };
+}
+function calcResetHours() {
+  const { y, m } = calcMonth();
+  document.getElementById('calc-weekday').value = ratesForMonth(y, m).norm;
+  document.getElementById('calc-weekend').value = 0;
+}
+function updateCalc() {
+  const { y, m } = calcMonth();
+  const r = ratesForMonth(y, m);
+  const num = id => {
+    const n = parseFloat(String(document.getElementById(id).value).replace(',', '.'));
+    return isFinite(n) && n > 0 ? n : 0;
+  };
+  const wd = num('calc-weekday');
+  const we = num('calc-weekend');
+  const wdPay = wd * r.perHour;
+  const wePay = we * r.perHourWeekend;
+  document.getElementById('calc-weekday-label').textContent =
+    'Будни: ' + fmtHours(wd) + ' × ' + fmtMoneyPrecise(r.perHour);
+  document.getElementById('calc-weekend-label').textContent =
+    'Выходные: ' + fmtHours(we) + ' × ' + fmtMoneyPrecise(r.perHourWeekend);
+  document.getElementById('calc-weekday-pay').textContent = fmtMoney(wdPay);
+  document.getElementById('calc-weekend-pay').textContent = fmtMoney(wePay);
+  document.getElementById('calc-total').textContent = fmtMoney(wdPay + wePay);
+  document.getElementById('calc-hint').textContent =
+    'Норма месяца: ' + fmtHours(r.norm) + ', ставка ' + fmtMoney(state.salary) +
+    ', выходные +' + state.overtimePct + '%. Ничего не сохраняется.';
+}
+document.getElementById('set-calc').addEventListener('click', () => {
+  const now = new Date();
+  document.getElementById('calc-month').value = now.getFullYear() + '-' + pad(now.getMonth() + 1);
+  calcResetHours();
+  updateCalc();
+  openModal('modal-calc');
+});
+document.getElementById('calc-month').addEventListener('change', () => { calcResetHours(); updateCalc(); });
+document.getElementById('calc-weekday').addEventListener('input', updateCalc);
+document.getElementById('calc-weekend').addEventListener('input', updateCalc);
+document.getElementById('calc-reset').addEventListener('click', () => { calcResetHours(); updateCalc(); });
+
 document.getElementById('set-salary').addEventListener('click', () => {
   document.getElementById('salary-input').value = state.salary;
   openModal('modal-salary');
