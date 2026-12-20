@@ -58,6 +58,11 @@
   }
   .header h1 {
     margin: 0;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    cursor: default;
     font-size: 18px;
     font-weight: 600;
     letter-spacing: -0.01em;
@@ -897,7 +902,7 @@
 <body>
 <div class="app">
   <div class="header">
-    <h1><span class="logo-accent">●</span> Smartlab</h1>
+    <h1 id="app-title"><span class="logo-accent">●</span> Smartlab</h1>
     <div class="header-info" id="header-info"></div>
   </div>
 
@@ -1049,7 +1054,7 @@
           <span class="chevron">›</span>
         </div>
       </div>
-      <div class="settings-row" id="set-calc">
+      <div class="settings-row" id="set-calc" style="display:none">
         <div class="settings-row-label">Калькулятор ЗП</div>
         <span class="chevron">›</span>
       </div>
@@ -2076,7 +2081,31 @@ document.getElementById('stats-next').addEventListener('click', () => {
 });
 
 // Settings: salary
-/* ---- Pay calculator (hidden in settings, stores nothing) ---- */
+/* ---- Pay calculator (hidden in settings, stores nothing) ----
+   The settings row is hidden by default. Five quick taps on the app title
+   toggle it; the choice is remembered on this device only. */
+const CALC_UNLOCK_KEY = 'smartlab-calc-unlocked';
+function applyCalcVisibility() {
+  document.getElementById('set-calc').style.display =
+    localStorage.getItem(CALC_UNLOCK_KEY) === '1' ? '' : 'none';
+}
+applyCalcVisibility();
+(function () {
+  let taps = 0, last = 0;
+  document.getElementById('app-title').addEventListener('click', () => {
+    const now = Date.now();
+    taps = (now - last < 600) ? taps + 1 : 1;
+    last = now;
+    if (taps < 5) return;
+    taps = 0;
+    const on = localStorage.getItem(CALC_UNLOCK_KEY) !== '1';
+    if (on) localStorage.setItem(CALC_UNLOCK_KEY, '1');
+    else localStorage.removeItem(CALC_UNLOCK_KEY);
+    applyCalcVisibility();
+    showToast(on ? 'Калькулятор ЗП включён в Настройках' : 'Калькулятор ЗП скрыт');
+  });
+})();
+
 function calcMonth() {
   const v = document.getElementById('calc-month').value;
   const mm = /^(\d{4})-(\d{2})$/.exec(v);
