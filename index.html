@@ -1715,10 +1715,8 @@ function renderDaysList(keys) {
     const pay = hasEntry ? payForEntry(k, e.hours) : 0;
     const isOvertime = e.hours > HOURS_PER_DAY;
 
-    // Weekend tint for the row: calendar weekend OR holiday status.
-    // Statuses vacation/sick/dayoff don't tint the row weekend
-    // even on Sat/Sun, since the day is "consumed" by the status.
-    const tintWeekend = (isWE && !isOffStatus(e.status)) || isHoliday;
+    // Weekend tint for the row: Sat/Sun with any status, or a holiday.
+    const tintWeekend = isWE || isHoliday;
 
     const tagHTML = e.status
       ? '<span class="day-row-tag tag-' + e.status + '">' + STATUS_LABELS[e.status].short + '</span>'

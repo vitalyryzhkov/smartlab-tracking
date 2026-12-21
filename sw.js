@@ -1,6 +1,6 @@
 // Smartlab Tracker — service worker
 // Bump CACHE version when you change index.html so clients fetch the new version.
-const CACHE = 'smartlab-v14';
+const CACHE = 'smartlab-v15';
 const ASSETS = [
   './',
   './index.html',
