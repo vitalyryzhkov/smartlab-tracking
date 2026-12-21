@@ -2175,17 +2175,12 @@ let chatExportPeriod = 'current-month';
 
 function chatExportRange() {
   // Resolves the current period choice to a [fromKey, toKey] inclusive range.
-  const now = new Date();
-  if (chatExportPeriod === 'current-month') {
-    const y = now.getFullYear(), m = now.getMonth();
-    const last = new Date(y, m + 1, 0).getDate();
-    return [y + '-' + pad(m + 1) + '-01', y + '-' + pad(m + 1) + '-' + pad(last)];
-  }
-  if (chatExportPeriod === 'selected-month') {
-    const { y, m } = state.statsCursor;
-    // If year-view is active there's no specific month; fall back to current month.
-    if (typeof m !== 'number') {
-      return chatExportRange.call(null, 'current-month');
+  if (chatExportPeriod === 'current-month' || chatExportPeriod === 'selected-month') {
+    const now = new Date();
+    let y = now.getFullYear(), m = now.getMonth();
+    // In year view there is no selected month; keep the current one.
+    if (chatExportPeriod === 'selected-month' && typeof state.statsCursor.m === 'number') {
+      ({ y, m } = state.statsCursor);
     }
     const last = new Date(y, m + 1, 0).getDate();
     return [y + '-' + pad(m + 1) + '-01', y + '-' + pad(m + 1) + '-' + pad(last)];
