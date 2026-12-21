@@ -221,7 +221,6 @@
   .hours-input:focus { outline: none; }
   .hours-input::placeholder { color: var(--text-faint); font-weight: 400; }
   .hours-input:disabled { color: var(--text-faint); cursor: not-allowed; }
-  .hours-row.locked { opacity: 0.55; }
   .hours-suffix {
     color: var(--text-dim);
     font-size: 16px;
@@ -1273,10 +1272,10 @@ function load() {
      - { hours, dayOff }       (legacy from v1.1, migrated to status)
      - { hours, status }       (current format)
    where status is one of: null | 'dayoff' | 'vacation' | 'sick' | 'holiday'.
-   These four are mutually exclusive (one per day). Statuses 'vacation' and
-   'sick' zero out hours. 'dayoff' allows hours: work on a day off (called
-   in for a couple of hours) — paid at the normal rate and reported in full
-   in the chat export. 'holiday' allows hours and pays at weekend rate. */
+   These four are mutually exclusive (one per day). Every status allows
+   hours. Hours on 'dayoff', 'vacation' and 'sick' mean the person was called
+   in: paid by the calendar day and reported in full in the chat export.
+   'holiday' pays at weekend rate. */
 const STATUSES = ['dayoff', 'vacation', 'sick', 'holiday'];
 const STATUS_LABELS = {
   dayoff:   { short: 'выходной',      long: 'Выходной',     sub: 'Выходной по графику' },
@@ -1284,7 +1283,7 @@ const STATUS_LABELS = {
   sick:     { short: 'больничный',    long: 'Больничный',   sub: 'День больничного' },
   holiday:  { short: 'праздник',      long: 'Праздничный',  sub: 'Часы оплачиваются с надбавкой +30%' },
 };
-function isNoWorkStatus(s) { return s === 'vacation' || s === 'sick'; }
+function isOffStatus(s) { return s === 'dayoff' || s === 'vacation' || s === 'sick'; }
 
 function getEntry(k) {
   const e = state.entries[k];
@@ -1296,11 +1295,9 @@ function getEntry(k) {
   return { hours: e.hours || 0, status: s, note: e.note || '' };
 }
 function setEntry(k, hours, status, note) {
-  let h = +hours || 0;
+  const h = +hours || 0;
   const s = STATUSES.indexOf(status) >= 0 ? status : null;
   const n = (note || '').trim();
-  // No-work statuses force hours to 0
-  if (isNoWorkStatus(s)) h = 0;
   if (h <= 0 && !s && !n) {
     delete state.entries[k];
     return;
@@ -1392,17 +1389,8 @@ function holidayWeekdaysInYear(year) {
    ========================================================= */
 const HOURS_PER_DAY = 8;
 
-// Returns true when hours over HOURS_PER_DAY on this day should be visually
-// highlighted as overtime. Only no-work statuses (vacation/sick)
-// are excluded — they can't have hours at all. In every other case
-// (weekday, weekend, holiday, day off) >8h is overtime.
-function isOvertimeEligible(k) {
-  const s = entryStatus(k);
-  if (isNoWorkStatus(s)) return false;
-  return true;
-}
+// Hours over HOURS_PER_DAY are overtime on any day, whatever its status.
 function overtimeHours(k) {
-  if (!isOvertimeEligible(k)) return 0;
   const h = entryHours(k);
   return h > HOURS_PER_DAY ? h - HOURS_PER_DAY : 0;
 }
@@ -1427,8 +1415,8 @@ function ratesForMonth(year, month) {
 }
 
 // Pay for a single entry. Weekend rate (+30%) applies when the day is
-// Sat/Sun OR when it's flagged as a holiday. No-work statuses (vacation,
-// sick) zero out hours via setEntry; a day off pays its hours normally.
+// Sat/Sun OR when it's flagged as a holiday. Other statuses don't affect
+// the rate.
 function payForEntry(k, hours) {
   const d = keyToDate(k);
   const r = ratesForMonth(d.getFullYear(), d.getMonth());
@@ -1492,10 +1480,10 @@ function fmtOvertimeForChat(h) {
 }
 
 // Build the chat-export text for a given date range (inclusive).
-// Regular days (weekday, Sat/Sun, holiday): only hours over 8 are reported.
-// Days with status 'dayoff' and hours (called in on a day off): the full
-// hours are reported — owner's decision 2026-12-20.
-// Each line: "DD.MM +Nчас note" (note appended only if present).
+// A day is included when it has extra hours or a note.
+// Extra hours: over 8 on regular days (weekday, Sat/Sun, holiday), all hours
+// on dayoff/vacation/sick (called in).
+// Each line: "DD.MM +Nчас note" (hours and note only if present).
 function buildChatExportText(fromKey, toKey) {
   const keys = Object.keys(state.entries)
     .filter(k => k >= fromKey && k <= toKey)
@@ -1503,12 +1491,11 @@ function buildChatExportText(fromKey, toKey) {
   const lines = [];
   keys.forEach(k => {
     const d = keyToDate(k);
-    const h = entryHours(k);
-    const ot = entryStatus(k) === 'dayoff' ? h : overtimeHours(k);
-    if (ot <= 0) return;
-    const dd = pad(d.getDate()) + '.' + pad(d.getMonth() + 1);
-    const otText = fmtOvertimeForChat(ot);
+    const extra = isOffStatus(entryStatus(k)) ? entryHours(k) : overtimeHours(k);
+    const otText = fmtOvertimeForChat(extra);
     const note = entryNote(k);
+    if (!otText && !note) return;
+    const dd = pad(d.getDate()) + '.' + pad(d.getMonth() + 1);
     lines.push([dd, otText, note].filter(Boolean).join(' '));
   });
   return lines.join('\n');
@@ -1523,7 +1510,6 @@ function renderToday() {
   const isWE = isWeekend(d);
   const hours = entryHours(k);
   const status = entryStatus(k);
-  const noWork = isNoWorkStatus(status);
   const isHoliday = status === 'holiday';
   const useWeekendRate = isWE || isHoliday;
 
@@ -1549,7 +1535,7 @@ function renderToday() {
   // Hours display
   const hoursEl = document.getElementById('today-hours-display');
   hoursEl.textContent = hours.toFixed(1).replace(/\.0$/, '');
-  const isOvertimeToday = isOvertimeEligible(k) && hours > HOURS_PER_DAY;
+  const isOvertimeToday = hours > HOURS_PER_DAY;
   hoursEl.classList.toggle('overtime', isOvertimeToday);
 
   // Pay — weekend rate applies on Sat/Sun or holiday status.
@@ -1565,11 +1551,9 @@ function renderToday() {
   if (document.activeElement !== input) {
     input.value = hours > 0 ? (Number.isInteger(hours) ? String(hours) : hours.toFixed(1).replace(/\.0$/, '')) : '';
   }
-  input.disabled = noWork;
   const row = document.getElementById('hours-row');
   row.classList.toggle('filled', hours > 0);
   row.classList.toggle('weekend', useWeekendRate);
-  row.classList.toggle('locked', noWork);
 
   // Status buttons
   document.querySelectorAll('#status-grid .status-btn').forEach(btn => {
@@ -1586,10 +1570,8 @@ function renderToday() {
   const hint = document.getElementById('status-hint');
   if (status === 'holiday') {
     hint.textContent = 'Часы оплачиваются с надбавкой +' + state.overtimePct + '%';
-  } else if (status === 'dayoff') {
-    hint.textContent = 'Если вызвали в выходной — впиши часы, они целиком попадут в отчёт для чата';
-  } else if (noWork) {
-    hint.textContent = 'В этот день часы не учитываются';
+  } else if (isOffStatus(status)) {
+    hint.textContent = 'Если вызвали на работу — впиши часы, они целиком попадут в отчёт для чата';
   } else {
     hint.textContent = '';
   }
@@ -1730,14 +1712,13 @@ function renderDaysList(keys) {
     const hasEntry = e.hours > 0;
     const isAny = e.hours > 0 || e.status != null || (e.note && e.note.length > 0);
     const isHoliday = e.status === 'holiday';
-    const isNoWork = isNoWorkStatus(e.status);
     const pay = hasEntry ? payForEntry(k, e.hours) : 0;
-    const isOvertime = isOvertimeEligible(k) && e.hours > HOURS_PER_DAY;
+    const isOvertime = e.hours > HOURS_PER_DAY;
 
     // Weekend tint for the row: calendar weekend OR holiday status.
     // Statuses vacation/sick/dayoff don't tint the row weekend
     // even on Sat/Sun, since the day is "consumed" by the status.
-    const tintWeekend = (isWE && !isNoWork && e.status !== 'dayoff') || isHoliday;
+    const tintWeekend = (isWE && !isOffStatus(e.status)) || isHoliday;
 
     const tagHTML = e.status
       ? '<span class="day-row-tag tag-' + e.status + '">' + STATUS_LABELS[e.status].short + '</span>'
@@ -1811,9 +1792,7 @@ function openDayModal(k) {
   document.getElementById('modal-day-note').value = e.note || '';
   syncModalStatusUI();
   document.getElementById('modal-day').classList.add('show');
-  setTimeout(() => {
-    if (!hoursInput.disabled) hoursInput.focus();
-  }, 50);
+  setTimeout(() => hoursInput.focus(), 50);
 }
 
 function syncModalStatusUI() {
@@ -1821,10 +1800,6 @@ function syncModalStatusUI() {
   document.querySelectorAll('#modal-status-grid .status-btn').forEach(btn => {
     btn.classList.toggle('active', (btn.dataset.status || null) === s);
   });
-  const hoursInput = document.getElementById('modal-day-hours');
-  const noWork = isNoWorkStatus(s);
-  hoursInput.disabled = noWork;
-  if (noWork) hoursInput.value = '';
 }
 
 function saveDayModal() {
@@ -2001,7 +1976,7 @@ hoursInput.addEventListener('input', () => {
   const isHoliday = status === 'holiday';
   const hoursEl = document.getElementById('today-hours-display');
   hoursEl.textContent = hours.toFixed(1).replace(/\.0$/, '');
-  hoursEl.classList.toggle('overtime', isOvertimeEligible(k) && hours > HOURS_PER_DAY);
+  hoursEl.classList.toggle('overtime', hours > HOURS_PER_DAY);
   const pay = payForEntry(k, hours);
   const payEl = document.getElementById('today-pay');
   payEl.textContent = fmtMoney(pay);
@@ -2233,7 +2208,7 @@ function updateChatExportPreview() {
   }
   const text = buildChatExportText(range[0], range[1]);
   preview.value = text;
-  if (!text) preview.placeholder = 'Нет переработок в выбранном периоде';
+  if (!text) preview.placeholder = 'Нет переработок и заметок в выбранном периоде';
 }
 
 document.getElementById('set-chat-export').addEventListener('click', () => {
