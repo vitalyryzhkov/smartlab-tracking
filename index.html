@@ -784,7 +784,7 @@
   .calc-line.calc-total { border-top: 1px solid var(--border-soft); margin-top: 4px; padding-top: 8px; font-size: 16px; font-weight: 600; color: var(--text); }
   .calc-line.calc-total span:last-child { color: var(--accent); }
   .range-row { display: flex; gap: 8px; }
-  .range-cell { flex: 1; }
+  .range-cell { flex: 1; min-width: 0; }
   .range-cell label { font-size: 12px; color: var(--text-dim); margin-bottom: 4px; display: block; }
   .range-cell input[type="date"] {
     width: 100%;
@@ -814,6 +814,8 @@
     gap: 8px;
     margin-top: 8px;
   }
+  .modal-stack { display: flex; flex-direction: column; gap: 8px; }
+  .modal-stack .btn { flex: none; }
   .btn {
     flex: 1;
     padding: 12px;
@@ -1067,6 +1069,24 @@
     </div>
 
     <div class="settings-section">
+      <div class="settings-row" id="set-backup">
+        <div class="settings-row-label">Сохранить копию</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="settings-row-value" id="backup-last"></span>
+          <span class="chevron">›</span>
+        </div>
+      </div>
+      <div class="settings-row" id="set-restore">
+        <div class="settings-row-label">Восстановить из копии</div>
+        <span class="chevron">›</span>
+      </div>
+      <div class="settings-row" id="set-undo-restore" style="display:none">
+        <div class="settings-row-label">Отменить восстановление</div>
+        <span class="chevron">›</span>
+      </div>
+    </div>
+
+    <div class="settings-section">
       <div class="settings-row" id="set-import">
         <div class="settings-row-label">Импортировать данные</div>
         <span class="chevron">›</span>
@@ -1232,6 +1252,48 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="modal-backup">
+  <div class="modal">
+    <h2>Сохранить копию</h2>
+    <div class="modal-hint" id="backup-info"></div>
+    <div class="modal-stack">
+      <button class="btn btn-primary" id="backup-share" type="button">Отправить файл</button>
+      <button class="btn btn-secondary" id="backup-download" type="button">Скачать файл</button>
+      <button class="btn btn-secondary" id="backup-copy" type="button">Скопировать текстом</button>
+      <button class="btn btn-secondary" data-close="modal-backup" type="button">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-restore">
+  <div class="modal">
+    <h2>Восстановить из копии</h2>
+    <div id="restore-step-pick">
+      <div class="modal-hint">Подойдёт файл копии или файл из «Экспортировать в CSV».</div>
+      <div class="modal-stack">
+        <button class="btn btn-primary" id="restore-pick" type="button">Выбрать файл</button>
+      </div>
+      <input type="file" id="restore-file" style="display:none">
+      <div class="modal-field" style="margin-top:14px">
+        <label for="restore-text">Или вставь текст копии</label>
+        <textarea id="restore-text" style="min-height:70px"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" data-close="modal-restore" type="button">Отмена</button>
+        <button class="btn btn-secondary" id="restore-from-text" type="button">Далее</button>
+      </div>
+    </div>
+    <div id="restore-step-confirm" style="display:none">
+      <div class="modal-hint" id="restore-info"></div>
+      <div class="modal-stack">
+        <button class="btn btn-primary" id="restore-merge" type="button">Добавить недостающее</button>
+        <button class="btn btn-danger" id="restore-replace" type="button">Заменить всё</button>
+        <button class="btn btn-secondary" data-close="modal-restore" type="button">Отмена</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1241,6 +1303,9 @@
    STATE
    ========================================================= */
 const STORAGE_KEY = 'smartlab-tracker-v1';
+const CORRUPT_KEY = 'smartlab-corrupt-copy';
+const PRERESTORE_KEY = 'smartlab-before-restore';
+const LAST_BACKUP_KEY = 'smartlab-last-backup';
 const DEFAULT_STATE = {
   salary: 25000,
   overtimePct: 30,
@@ -1256,13 +1321,14 @@ let state = structuredClone(DEFAULT_STATE);
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
-    const data = JSON.parse(raw);
+    const data = raw ? JSON.parse(raw) : {};
     state.salary = typeof data.salary === 'number' ? data.salary : DEFAULT_STATE.salary;
     state.overtimePct = typeof data.overtimePct === 'number' ? data.overtimePct : DEFAULT_STATE.overtimePct;
     state.entries = (data.entries && typeof data.entries === 'object') ? data.entries : {};
   } catch (e) {
     console.warn('Load failed', e);
+    // Unreadable data: keep the raw text aside before the next save replaces it.
+    try { localStorage.setItem(CORRUPT_KEY, localStorage.getItem(STORAGE_KEY)); } catch (_) {}
   }
 }
 
@@ -1320,13 +1386,24 @@ function hasAnyEntry(k) {
   return e.hours > 0 || e.status != null || (e.note && e.note.length > 0);
 }
 
+// The app can be open in several places sharing one storage (browser tab +
+// installed app). Every change must call load() first, so that a copy with old
+// data in memory doesn't overwrite what another copy has saved.
+// Throws when nothing was saved, so that callers don't report success.
 function save() {
   const toSave = {
     salary: state.salary,
     overtimePct: state.overtimePct,
     entries: state.entries,
   };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+  } catch (e) {
+    load();
+    renderAll(false); // the text being typed stays, so that it can be copied
+    showToast('Не удалось сохранить: нет места в памяти телефона', 5000);
+    throw e;
+  }
 }
 
 /* =========================================================
@@ -1504,8 +1581,14 @@ function buildChatExportText(fromKey, toKey) {
 /* =========================================================
    TODAY VIEW
    ========================================================= */
-function renderToday() {
-  const k = todayKey();
+// Day shown on the Today view. Edits go to this day even after midnight.
+let shownDay = todayKey();
+function isTypingToday() {
+  return ['hours-input', 'note-input'].includes((document.activeElement || {}).id);
+}
+// refill: also update a focused field, if its stored value has changed.
+function renderToday(refill) {
+  const k = shownDay;
   const d = keyToDate(k);
   const isWE = isWeekend(d);
   const hours = entryHours(k);
@@ -1548,7 +1631,7 @@ function renderToday() {
 
   // Input + row styling
   const input = document.getElementById('hours-input');
-  if (document.activeElement !== input) {
+  if (document.activeElement !== input || (refill === true && (parseFloat(input.value) || 0) !== hours)) {
     input.value = hours > 0 ? (Number.isInteger(hours) ? String(hours) : hours.toFixed(1).replace(/\.0$/, '')) : '';
   }
   const row = document.getElementById('hours-row');
@@ -1562,8 +1645,9 @@ function renderToday() {
 
   // Note field (don't clobber while user is typing in it)
   const noteInput = document.getElementById('note-input');
-  if (document.activeElement !== noteInput) {
-    noteInput.value = entryNote(k);
+  const note = entryNote(k).replace(/\r\n?/g, '\n');
+  if (document.activeElement !== noteInput || (refill === true && noteInput.value.trim() !== note)) {
+    noteInput.value = note;
   }
 
   // Status hint
@@ -1785,6 +1869,7 @@ function openDayModal(k) {
   document.getElementById('modal-day-title').textContent =
     capitalize(DOW_SHORT[d.getDay()]) + ', ' + d.getDate() + ' ' + MONTHS_GENITIVE[d.getMonth()] + ' ' + d.getFullYear();
   const e = getEntry(k);
+  state.modalOriginal = e;
   const hoursInput = document.getElementById('modal-day-hours');
   hoursInput.value = e.hours > 0 ? e.hours : '';
   document.getElementById('modal-day-note').value = e.note || '';
@@ -1805,8 +1890,16 @@ function saveDayModal() {
   if (!k) return;
   const val = parseFloat(document.getElementById('modal-day-hours').value);
   const hours = (isNaN(val) || val <= 0) ? 0 : Math.min(val, 24);
-  const note = document.getElementById('modal-day-note').value;
-  setEntry(k, hours, state.modalStatus, note);
+  const note = document.getElementById('modal-day-note').value.trim();
+  // Write only what was changed in this dialog; the rest comes from storage.
+  const was = state.modalOriginal;
+  const wasNote = was.note.replace(/\r\n?/g, '\n').trim();
+  load();
+  const now = getEntry(k);
+  setEntry(k,
+    hours !== was.hours ? hours : now.hours,
+    state.modalStatus !== was.status ? state.modalStatus : now.status,
+    note !== wasNote ? note : now.note);
   save();
   closeModal('modal-day');
   renderToday();
@@ -1817,6 +1910,7 @@ function saveDayModal() {
 function deleteDayModal() {
   const k = state.modalDayKey;
   if (!k) return;
+  load();
   delete state.entries[k];
   save();
   closeModal('modal-day');
@@ -1878,6 +1972,7 @@ function doImport() {
     showToast('Не удалось распознать ни одной строки');
     return;
   }
+  load();
   // Merge while preserving any existing status and note on those days
   Object.keys(entries).forEach(k => {
     setEntry(k, entries[k], entryStatus(k), entryNote(k));
@@ -1890,6 +1985,7 @@ function doImport() {
 }
 
 function doExport() {
+  load();
   const keys = Object.keys(state.entries).sort();
   if (keys.length === 0) { showToast('Нет данных для экспорта'); return; }
   const rows = [['Дата', 'День', 'Тип', 'Часы', 'Статус', 'Заметка', 'ЗП (₴)']];
@@ -1962,7 +2058,8 @@ document.querySelectorAll('.tab').forEach(t => {
 // Hours input
 const hoursInput = document.getElementById('hours-input');
 hoursInput.addEventListener('input', () => {
-  const k = todayKey();
+  load();
+  const k = shownDay;
   const v = parseFloat(hoursInput.value);
   const hours = (isNaN(v) || v <= 0) ? 0 : Math.min(v, 24);
   setEntry(k, hours, entryStatus(k), entryNote(k));
@@ -1988,7 +2085,8 @@ hoursInput.addEventListener('blur', () => renderToday());
 // Note input on Today view — save on each change, no full re-render needed
 const noteInput = document.getElementById('note-input');
 noteInput.addEventListener('input', () => {
-  const k = todayKey();
+  load();
+  const k = shownDay;
   setEntry(k, entryHours(k), entryStatus(k), noteInput.value);
   save();
 });
@@ -1996,11 +2094,10 @@ noteInput.addEventListener('input', () => {
 // Status buttons on Today view (toggle behaviour: re-click clears the status)
 document.querySelectorAll('#status-grid .status-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    const k = todayKey();
-    const clicked = btn.dataset.status || null;
-    const current = entryStatus(k);
-    // Clicking the active status again clears it (back to "рабочий" by default).
-    const newStatus = (current === clicked) ? null : clicked;
+    load();
+    const k = shownDay;
+    // Clicking the highlighted status again clears it (back to "рабочий" by default).
+    const newStatus = btn.classList.contains('active') ? null : btn.dataset.status;
     setEntry(k, entryHours(k), newStatus, entryNote(k));
     save();
     renderToday();
@@ -2014,7 +2111,8 @@ document.querySelectorAll('#status-grid .status-btn').forEach(btn => {
 
 document.getElementById('reset-link').addEventListener('click', () => {
   if (!confirm('Сбросить запись за сегодня?')) return;
-  delete state.entries[todayKey()];
+  load();
+  delete state.entries[shownDay];
   save();
   renderToday();
   showToast('Сброшено');
@@ -2134,6 +2232,7 @@ document.getElementById('set-salary').addEventListener('click', () => {
 document.getElementById('salary-save').addEventListener('click', () => {
   const v = parseFloat(document.getElementById('salary-input').value);
   if (isNaN(v) || v <= 0) { showToast('Введите положительное число'); return; }
+  load();
   state.salary = v;
   save();
   closeModal('modal-salary');
@@ -2151,6 +2250,7 @@ document.getElementById('set-overtime').addEventListener('click', () => {
 document.getElementById('overtime-save').addEventListener('click', () => {
   const v = parseFloat(document.getElementById('overtime-input').value);
   if (isNaN(v) || v < 0 || v > 200) { showToast('Введите число от 0 до 200'); return; }
+  load();
   state.overtimePct = v;
   save();
   closeModal('modal-overtime');
@@ -2167,6 +2267,323 @@ document.getElementById('set-import').addEventListener('click', () => {
 });
 document.getElementById('import-confirm').addEventListener('click', doImport);
 document.getElementById('set-export').addEventListener('click', doExport);
+
+/* ---- Backup and restore ---- */
+function buildBackup() {
+  load();
+  return JSON.stringify({
+    app: 'smartlab',
+    version: 1,
+    createdAt: new Date().toISOString(),
+    salary: state.salary,
+    overtimePct: state.overtimePct,
+    entries: state.entries,
+  });
+}
+// .txt because browsers refuse to share .json files.
+function backupFile() {
+  return new File([buildBackup()], 'smartlab-kopiya-' + todayKey() + '.txt', { type: 'text/plain' });
+}
+function markBackupDone() {
+  try { localStorage.setItem(LAST_BACKUP_KEY, todayKey()); } catch (e) { /* only a hint */ }
+  updateBackupRows();
+}
+// Data as it was before the last restore; can be brought back for three days.
+// before: stateText() taken before the change. If the write fails, the previous undo copy stays.
+function writeWithUndo(before, write) {
+  const previous = localStorage.getItem(PRERESTORE_KEY);
+  localStorage.setItem(PRERESTORE_KEY, '{"at":' + Date.now() + ',"data":' + before + '}');
+  try {
+    write();
+  } catch (e) {
+    if (previous) localStorage.setItem(PRERESTORE_KEY, previous);
+    else localStorage.removeItem(PRERESTORE_KEY);
+    throw e;
+  }
+}
+function readBeforeRestore() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(PRERESTORE_KEY));
+    return kept && kept.data && Date.now() - kept.at < 3 * 24 * 3600 * 1000 ? kept.data : null;
+  } catch (e) {
+    return null;
+  }
+}
+function updateBackupRows() {
+  const last = localStorage.getItem(LAST_BACKUP_KEY);
+  const undo = readBeforeRestore();
+  if (!undo) localStorage.removeItem(PRERESTORE_KEY);
+  document.getElementById('backup-last').textContent =
+    /^\d{4}-\d{2}-\d{2}$/.test(last || '') ? last.split('-').reverse().join('.') : 'ещё не было';
+  document.getElementById('set-undo-restore').style.display = undo ? '' : 'none';
+}
+function countNotes(entries) {
+  return Object.values(entries).filter(e => e && e.note).length;
+}
+
+document.getElementById('set-backup').addEventListener('click', () => {
+  load();
+  if (!Object.keys(state.entries).length) { showToast('Пока нет записей для копии'); return; }
+  const file = backupFile();
+  document.getElementById('backup-info').textContent =
+    'В копии: дней — ' + Object.keys(state.entries).length +
+    ', заметок — ' + countNotes(state.entries) + ', ставка и надбавка. ' +
+    'Отправь её себе, например в Telegram: если телефон потеряется, записи можно будет вернуть.';
+  document.getElementById('backup-share').style.display =
+    (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) ? '' : 'none';
+  openModal('modal-backup');
+});
+document.getElementById('backup-share').addEventListener('click', async () => {
+  try {
+    await navigator.share({ files: [backupFile()] });
+  } catch (e) {
+    if (e.name !== 'AbortError') showToast('Не получилось отправить, попробуй «Скачать файл»', 4000);
+    return;
+  }
+  markBackupDone();
+  closeModal('modal-backup');
+});
+document.getElementById('backup-download').addEventListener('click', () => {
+  const file = backupFile();
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  markBackupDone();
+  closeModal('modal-backup');
+  showToast('Файл: ' + file.name, 4000);
+});
+document.getElementById('backup-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(buildBackup());
+  } catch (e) {
+    showToast('Не удалось скопировать');
+    return;
+  }
+  markBackupDone();
+  closeModal('modal-backup');
+  showToast('Скопировано. Вставь целиком, например в заметки', 4000);
+});
+
+function parseCsv(text) {
+  const sep = text.slice(0, text.indexOf('\n')).includes(';') ? ';' : ',';
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function isDateKey(k) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k);
+  if (!m) return false;
+  const d = new Date(+m[1], m[2] - 1, +m[3]);
+  return d.getFullYear() === +m[1] && d.getMonth() === m[2] - 1 && d.getDate() === +m[3];
+}
+// Accepts a backup or a CSV export. Returns { salary, overtimePct, days } where
+// days is { dateKey: {hours, status, note} }, or throws.
+function parseBackup(text) {
+  text = String(text).replace(/^\uFEFF/, '').trim();
+  const days = {};
+  const add = (k, hours, status, note) => {
+    const h = Number(hours);
+    if (!isDateKey(k) || !isFinite(h) || h < 0 || h > 24) return;
+    days[k] = {
+      hours: h,
+      status: STATUSES.includes(status) ? status : null,
+      note: typeof note === 'string' ? note.trim() : '',
+    };
+  };
+  const result = { salary: null, overtimePct: null, days };
+  if (text.startsWith('{')) {
+    const data = JSON.parse(text);
+    if (data.app !== 'smartlab' || !data.entries || typeof data.entries !== 'object') throw new Error('format');
+    Object.keys(data.entries).forEach(k => {
+      const e = data.entries[k];
+      if (typeof e === 'number') add(k, e);
+      else if (e && typeof e === 'object') add(k, e.hours || 0, e.status || (e.dayOff ? 'dayoff' : null), e.note);
+    });
+    if (typeof data.salary === 'number' && data.salary > 0 && data.salary <= 1e9) result.salary = data.salary;
+    if (typeof data.overtimePct === 'number' && data.overtimePct >= 0 && data.overtimePct <= 200) {
+      result.overtimePct = data.overtimePct;
+    }
+  } else {
+    const rows = parseCsv(text);
+    const head = rows.shift() || [];
+    const col = name => head.indexOf(name);
+    if (col('Дата') < 0 || col('Часы') < 0) throw new Error('format');
+    const byLabel = {};
+    STATUSES.forEach(s => { byLabel[STATUS_LABELS[s].short] = s; });
+    rows.forEach(r => add(r[col('Дата')], String(r[col('Часы')] || 0).replace(',', '.'),
+      byLabel[r[col('Статус')]], r[col('Заметка')]));
+  }
+  if (Object.keys(days).length === 0) throw new Error('empty');
+  return result;
+}
+
+// In an iOS home-screen app FileReader and friends can hang without an error,
+// so try several ways, each with a timeout.
+async function readTextFile(file) {
+  const ways = [
+    () => file.text(),
+    () => new Response(file).text(),
+    () => new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+      r.readAsText(file);
+    }),
+  ];
+  for (const way of ways) {
+    try {
+      const text = await Promise.race([
+        way(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
+      ]);
+      if (text) return text;
+    } catch (e) { /* try the next one */ }
+  }
+  throw new Error('unreadable');
+}
+
+let pendingRestore = null;
+function restoreStep(confirmStep) {
+  document.getElementById('restore-step-pick').style.display = confirmStep ? 'none' : '';
+  document.getElementById('restore-step-confirm').style.display = confirmStep ? '' : 'none';
+}
+// Days and notes that the backup has and the app doesn't.
+function missingFrom(days) {
+  let newDays = 0, newNotes = 0;
+  Object.keys(days).forEach(k => {
+    if (!hasAnyEntry(k)) newDays++;
+    else if (days[k].note && !entryNote(k)) newNotes++;
+  });
+  return { newDays, newNotes };
+}
+function offerRestore(text) {
+  try {
+    pendingRestore = parseBackup(text);
+  } catch (e) {
+    showToast('Это не похоже на копию Smartlab', 4000);
+    return;
+  }
+  load();
+  showRestoreChoice();
+}
+function showRestoreChoice() {
+  pendingRestore.seenState = stateText();
+  const { days, salary } = pendingRestore;
+  const keys = Object.keys(days).sort();
+  const ru = k => k.split('-').reverse().join('.');
+  const miss = missingFrom(days);
+  const isEmpty = !Object.keys(state.entries).length;
+  const inFile = 'В файле дней: ' + keys.length + ' (' + ru(keys[0]) + ' – ' + ru(keys[keys.length - 1]) +
+    '), заметок: ' + countNotes(days) + '.';
+  document.getElementById('restore-merge').style.display = isEmpty ? 'none' : '';
+  const replaceBtn = document.getElementById('restore-replace');
+  replaceBtn.textContent = isEmpty ? 'Восстановить' : 'Заменить всё';
+  replaceBtn.className = 'btn ' + (isEmpty ? 'btn-primary' : 'btn-danger');
+  document.getElementById('restore-info').innerHTML = isEmpty
+    ? inFile + (salary ? '<br>Ставка и надбавка тоже восстановятся.'
+      : '<br>Ставки в этом файле нет, проверь её в «Настройках».')
+    : inFile + '<br>Сейчас в приложении дней: ' +
+    Object.keys(state.entries).length + ', заметок: ' + countNotes(state.entries) + '.<br><br>' +
+    '<b>Добавить недостающее</b> — добавит дней: ' + miss.newDays + ', заметок в существующие дни: ' +
+    miss.newNotes + '. Остальное, в том числе ставка, не изменится.<br><br>' +
+    '<b>Заменить всё</b> — удалит нынешние записи и поставит те, что в файле' +
+    (salary ? ', вместе со ставкой и надбавкой' : '') + '.';
+  restoreStep(true);
+}
+function applyRestore(replace) {
+  if (!pendingRestore) return;
+  const { days, salary, overtimePct } = pendingRestore;
+  load();
+  if (stateText() !== pendingRestore.seenState) {
+    showRestoreChoice();
+    showToast('Записи только что изменились, проверь и нажми ещё раз', 5000);
+    return;
+  }
+  const before = stateText();
+  if (replace) {
+    state.entries = {};
+    if (salary !== null) state.salary = salary;
+    if (overtimePct !== null) state.overtimePct = overtimePct;
+  }
+  Object.keys(days).forEach(k => {
+    const b = days[k];
+    if (!hasAnyEntry(k)) setEntry(k, b.hours, b.status, b.note);
+    else if (b.note && !entryNote(k)) setEntry(k, entryHours(k), entryStatus(k), b.note);
+  });
+  try {
+    writeWithUndo(before, save);
+  } catch (e) {
+    load();
+    renderAll();
+    showToast('Не хватает памяти, восстановление не выполнено', 5000);
+    return;
+  }
+  pendingRestore = null;
+  closeModal('modal-restore');
+  renderAll();
+  showToast('Записи восстановлены');
+}
+
+document.getElementById('set-restore').addEventListener('click', () => {
+  pendingRestore = null;
+  document.getElementById('restore-text').value = '';
+  restoreStep(false);
+  openModal('modal-restore');
+});
+document.getElementById('restore-pick').addEventListener('click', () =>
+  document.getElementById('restore-file').click());
+document.getElementById('restore-file').addEventListener('change', async (ev) => {
+  const input = ev.target;
+  const file = input.files && input.files[0];
+  if (!file) return;
+  showToast('Читаю файл…', 13000);
+  try {
+    const text = await readTextFile(file);
+    document.getElementById('toast').classList.remove('show');
+    offerRestore(text);
+  } catch (e) {
+    showToast('Файл не читается. Открой его и вставь текст в поле ниже', 5000);
+  }
+  input.value = ''; // only after reading: iOS may drop the file earlier
+});
+document.getElementById('restore-from-text').addEventListener('click', () => {
+  const text = document.getElementById('restore-text').value;
+  if (!text.trim()) { showToast('Поле пустое'); return; }
+  offerRestore(text);
+});
+document.getElementById('restore-merge').addEventListener('click', () => applyRestore(false));
+document.getElementById('restore-replace').addEventListener('click', () => applyRestore(true));
+
+// Swaps the current data with the pre-restore copy, so it can be undone too.
+document.getElementById('set-undo-restore').addEventListener('click', () => {
+  const before = readBeforeRestore();
+  if (!before) { updateBackupRows(); return; }
+  load();
+  try {
+    writeWithUndo(stateText(), () => localStorage.setItem(STORAGE_KEY, JSON.stringify(before)));
+  } catch (e) {
+    showToast('Не удалось: нет места в памяти телефона', 5000);
+    return;
+  }
+  load();
+  renderAll();
+  showToast('Вернул как было. Нажми ещё раз, чтобы передумать', 4000);
+});
 
 /* ---- Chat export modal ---- */
 let chatExportPeriod = 'current-month';
@@ -2205,6 +2622,7 @@ function updateChatExportPreview() {
 }
 
 document.getElementById('set-chat-export').addEventListener('click', () => {
+  load();
   chatExportPeriod = 'current-month';
   document.querySelectorAll('#modal-chat-export .period-choice-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.period === 'current-month')
@@ -2273,8 +2691,11 @@ document.getElementById('chat-export-share').addEventListener('click', async () 
 
 document.getElementById('set-clear').addEventListener('click', () => {
   if (!confirm('Удалить ВСЕ данные? Это нельзя отменить.')) return;
+  load();
   state.entries = {};
   save();
+  localStorage.removeItem(PRERESTORE_KEY);
+  updateBackupRows();
   renderToday();
   renderStats();
   showToast('Все данные удалены');
@@ -2399,19 +2820,52 @@ function updateSettingsDisplay() {
   document.getElementById('overtime-display').textContent = '+' + state.overtimePct + '%';
 }
 
+function stateText() {
+  return JSON.stringify({ salary: state.salary, overtimePct: state.overtimePct, entries: state.entries });
+}
+function renderAll(refill = true) {
+  updateSettingsDisplay();
+  updateBackupRows();
+  renderToday(refill);
+  if (document.getElementById('view-stats').classList.contains('active')) renderStats();
+}
+
 /* =========================================================
    INIT
    ========================================================= */
 load();
-updateSettingsDisplay();
-renderToday();
+renderAll();
 
-// If user opens app on a new day, the "today" key will be different.
-// Re-render every minute to handle midnight rollover.
+// Pick up changes made by another open copy of the app.
+function refreshFromStorage() {
+  const before = stateText();
+  load();
+  if (stateText() !== before) renderAll();
+}
+// Back from the background: nobody is typing at this moment, so a new day may start.
+function onResume() {
+  shownDay = todayKey();
+  load();
+  renderAll();
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === STORAGE_KEY) refreshFromStorage();
+});
+window.addEventListener('pageshow', onResume);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) onResume();
+});
+
+// Ask the browser not to evict the data of the installed app.
+if (isStandalone && navigator.storage && navigator.storage.persist) {
+  navigator.storage.persist().catch(() => {});
+}
+
+// Midnight rollover while the app stays open; waits until typing is finished.
 setInterval(() => {
-  if (document.getElementById('view-today').classList.contains('active')) {
-    renderToday();
-  }
+  if (todayKey() === shownDay || isTypingToday()) return;
+  shownDay = todayKey();
+  renderToday();
 }, 60000);
 </script>
 </body>
