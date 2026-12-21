@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="extras-off">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -832,6 +832,48 @@
   .btn-secondary { background: var(--bg-input); color: var(--text); }
   .btn-danger { background: var(--danger); color: #1a0a06; }
 
+  /* ---- extra features, switched on with five taps on the title ---- */
+  .extras-off .x-only { display: none !important; }
+  .card { background: var(--bg-elevated); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; font-size: 14px; }
+  .card-title { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+  .card-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; font-variant-numeric: tabular-nums; }
+  .card-line > span:first-child { color: var(--text-dim); }
+  .card-line > span:last-child { text-align: right; }
+  .card-line.strong { border-top: 1px solid var(--border-soft); margin-top: 6px; padding-top: 10px; font-weight: 600; font-size: 16px; }
+  .card-note { font-size: 12px; color: var(--text-dim); margin-top: 8px; }
+  .card .btn { width: 100%; margin-top: 10px; }
+  .missed-card { border: 1px solid rgba(212, 165, 67, 0.4); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chips:empty { display: none; }
+  .chip { min-height: 40px; padding: 8px 13px; border: 1px solid var(--border-soft); background: var(--bg-input); color: var(--text); border-radius: 10px; font-size: 13.5px; font-family: inherit; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+  .chip.active { border-color: rgba(84, 181, 120, 0.5); color: var(--accent); }
+  .chips.even .chip { flex: 1; min-width: 56px; padding: 8px 4px; }
+  .text-link { display: block; width: 100%; margin-top: 8px; padding: 10px; border: none; background: transparent; color: var(--accent); font-size: 13.5px; font-family: inherit; cursor: pointer; }
+  .progress { height: 8px; border-radius: 4px; background: var(--bg-input); overflow: hidden; margin: 8px 0; }
+  .progress > div { height: 100%; background: var(--accent); border-radius: 4px; }
+  .pay-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-variant-numeric: tabular-nums; }
+  .pay-row > span:first-child { flex: 1; min-width: 0; color: var(--text-dim); overflow-wrap: anywhere; }
+  .pay-del { width: 40px; height: 40px; border: none; background: transparent; color: var(--text-faint); font-size: 18px; cursor: pointer; }
+  .cal { background: var(--bg-elevated); border-radius: 14px; padding: 12px 10px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .cal-dow { text-align: center; font-size: 11px; color: var(--text-dim); padding-bottom: 4px; }
+  .cal-dow.we { color: var(--weekend); }
+  .cal-day { position: relative; min-height: 54px; padding: 4px 1px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-dim); font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; }
+  .cal-day.work { background: rgba(84, 181, 120, 0.12); }
+  .cal-day.we.work { background: var(--weekend-dim); }
+  .cal-day.dayoff { background: rgba(232, 90, 90, 0.12); }
+  .cal-day.vacation { background: rgba(84, 181, 120, 0.05); border-color: rgba(84, 181, 120, 0.35); }
+  .cal-day.sick { background: rgba(217, 119, 87, 0.15); }
+  .cal-day.holiday { background: rgba(212, 165, 67, 0.15); }
+  .cal-day.today { border-color: var(--text-dim); }
+  .cal-num { font-size: 12px; }
+  .cal-day.we .cal-num { color: var(--weekend); }
+  .cal-hours { font-size: 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .cal-hours.over { color: #5ba3d9; }
+  .cal-label { font-size: 10px; line-height: 1.2; }
+  .cal-dot { position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--warning); }
+  .news-list { margin: 0 0 14px; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+  .news-list li { margin-bottom: 6px; }
+
   /* Toast */
   .toast {
     position: fixed;
@@ -924,6 +966,10 @@
 
   <!-- ============ TODAY ============ -->
   <div class="view active" id="view-today">
+    <div class="card missed-card x-only" id="missed-card" style="display:none">
+      <div id="missed-text"></div>
+      <div class="chips" id="missed-days"></div>
+    </div>
     <div class="today-card">
       <div class="today-meta">
         <span id="today-date"></span>
@@ -952,6 +998,7 @@
         >
         <span class="hours-suffix">ч</span>
       </div>
+      <div class="chips even x-only" id="quick-hours"></div>
     </div>
 
     <label class="dayoff-toggle hidden" id="dayoff-toggle"></label>
@@ -965,6 +1012,7 @@
         <button class="status-btn status-btn-holiday" data-status="holiday" type="button">Праздничный</button>
       </div>
       <div class="status-hint" id="status-hint"></div>
+      <button class="text-link x-only" id="period-open" type="button">Отметить несколько дней сразу</button>
     </div>
 
     <div class="note-block">
@@ -976,6 +1024,7 @@
         rows="2"
         maxlength="500"
       ></textarea>
+      <div class="chips x-only" id="quick-notes"></div>
     </div>
 
     <div class="reset-link" id="reset-link">Сбросить запись за сегодня</div>
@@ -1032,6 +1081,15 @@
       </div>
     </div>
 
+    <div class="x-only" id="month-extras"></div>
+    <div class="x-only" id="year-extras"></div>
+
+    <div class="period-tabs x-only" id="days-view-tabs" style="margin-bottom:12px">
+      <button class="period-btn days-view-btn" data-days-view="calendar" type="button">Календарь</button>
+      <button class="period-btn days-view-btn" data-days-view="list" type="button">Список</button>
+    </div>
+    <div class="cal x-only" id="calendar" style="display:none"></div>
+
     <div class="days-list" id="days-list">
       <div class="days-list-header">Дни</div>
       <div class="empty-state">Нет записей за этот период</div>
@@ -1052,6 +1110,13 @@
         <div class="settings-row-label">Надбавка за выходные</div>
         <div style="display:flex;align-items:center;gap:8px;">
           <span class="settings-row-value" id="overtime-display">+30%</span>
+          <span class="chevron">›</span>
+        </div>
+      </div>
+      <div class="settings-row x-only" id="set-goal">
+        <div class="settings-row-label">Цель на месяц</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="settings-row-value" id="goal-display"></span>
           <span class="chevron">›</span>
         </div>
       </div>
@@ -1163,6 +1228,7 @@
     <div class="modal-field">
       <label>Часов отработано</label>
       <input type="number" id="modal-day-hours" min="0" max="24" step="0.5">
+      <div class="chips even x-only" id="modal-quick-hours"></div>
     </div>
     <div class="modal-field">
       <label>Статус дня</label>
@@ -1176,6 +1242,7 @@
     <div class="modal-field">
       <label>Заметка</label>
       <textarea id="modal-day-note" placeholder="Например: подработка, замена, аванс…" maxlength="500"></textarea>
+      <div class="chips x-only" id="modal-quick-notes"></div>
     </div>
     <div class="modal-actions">
       <button class="btn btn-danger" id="modal-day-delete">Удалить</button>
@@ -1294,6 +1361,88 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="modal-goal">
+  <div class="modal">
+    <h2>Цель на месяц</h2>
+    <div class="modal-field">
+      <label for="goal-input">Сколько хочешь заработать, ₴ (пусто — без цели)</label>
+      <input type="number" id="goal-input" min="0" step="500" inputmode="numeric">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" data-close="modal-goal" type="button">Отмена</button>
+      <button class="btn btn-primary" id="goal-save" type="button">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-payment">
+  <div class="modal">
+    <h2 id="payment-title">Выплата</h2>
+    <div class="modal-field">
+      <label for="payment-amount">Сумма, ₴</label>
+      <input type="number" id="payment-amount" min="0" step="100" inputmode="decimal">
+    </div>
+    <div class="modal-field">
+      <label for="payment-date">Когда выдали</label>
+      <input type="date" id="payment-date" style="color-scheme:dark">
+    </div>
+    <div class="modal-field">
+      <label for="payment-note">Комментарий</label>
+      <input type="text" id="payment-note" maxlength="100" placeholder="Например: аванс">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" data-close="modal-payment" type="button">Отмена</button>
+      <button class="btn btn-primary" id="payment-save" type="button">Записать</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-period">
+  <div class="modal">
+    <h2>Отметить несколько дней</h2>
+    <div class="modal-field">
+      <div class="range-row">
+        <div class="range-cell"><label for="period-from">С</label><input type="date" id="period-from"></div>
+        <div class="range-cell"><label for="period-to">По</label><input type="date" id="period-to"></div>
+      </div>
+    </div>
+    <div class="modal-field">
+      <label>Статус</label>
+      <div class="status-grid" id="period-status-grid">
+        <button class="status-btn" data-status="vacation" type="button">Отпуск</button>
+        <button class="status-btn" data-status="sick" type="button">Больничный</button>
+        <button class="status-btn" data-status="dayoff" type="button">Выходной</button>
+        <button class="status-btn" data-status="none" type="button">Убрать статус</button>
+      </div>
+    </div>
+    <div class="modal-hint">Часы и заметки в этих днях не изменятся.</div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" data-close="modal-period" type="button">Отмена</button>
+      <button class="btn btn-primary" id="period-save" type="button">Отметить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-news">
+  <div class="modal">
+    <h2>Дополнительные функции включены</h2>
+    <ul class="news-list">
+      <li><b>Калькулятор ЗП.</b> «Настройки».</li>
+      <li><b>Быстрые часы и заметки.</b> «Сегодня»: кнопки под полями, собраны из твоих прошлых записей.</li>
+      <li><b>Несколько дней сразу.</b> «Сегодня», под статусом: отпуск на весь период.</li>
+      <li><b>Забытые дни.</b> Приложение подскажет, что за последние дни не записано.</li>
+      <li><b>Прогноз и цель.</b> «Статистика», месяц. Цель задаётся в «Настройках».</li>
+      <li><b>Выплаты.</b> «Статистика», месяц: сколько выдали и сколько осталось.</li>
+      <li><b>Календарь.</b> «Статистика», месяц: дни сеткой вместо списка.</li>
+      <li><b>Итоги года.</b> «Статистика», «Год».</li>
+    </ul>
+    <div class="modal-hint">Выключаются так же: 5 быстрых нажатий на «Smartlab».</div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" data-close="modal-news" type="button">Понятно</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1306,17 +1455,40 @@ const STORAGE_KEY = 'smartlab-tracker-v1';
 const CORRUPT_KEY = 'smartlab-corrupt-copy';
 const PRERESTORE_KEY = 'smartlab-before-restore';
 const LAST_BACKUP_KEY = 'smartlab-last-backup';
+// Payments and goal: a key of their own, so that the main record keeps its format.
+const EXTRAS_KEY = 'smartlab-extras-v1';
+const EXTRAS_PRERESTORE_KEY = 'smartlab-extras-before-restore';
 const DEFAULT_STATE = {
   salary: 25000,
   overtimePct: 30,
   // entries: { 'YYYY-MM-DD': hoursNumber }
   entries: {},
+  goal: 0,
+  // payments: [{ id, month: 'YYYY-MM', date: 'YYYY-MM-DD', amount, note }]
+  payments: [],
   statsPeriod: 'month',
   statsCursor: { y: new Date().getFullYear(), m: new Date().getMonth() },
   modalDayKey: null,
   modalStatus: null,
 };
 let state = structuredClone(DEFAULT_STATE);
+
+function cleanGoal(v) { return typeof v === 'number' && v > 0 && isFinite(v) ? v : 0; }
+function cleanPayments(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(p => p && typeof p.id === 'string' && /^\d{4}-\d{2}$/.test(p.month) &&
+      isDateKey(p.date) && typeof p.amount === 'number' && p.amount > 0 && isFinite(p.amount))
+    .map(p => ({ id: p.id, month: p.month, date: p.date, amount: p.amount, note: String(p.note || '') }));
+}
+function snapshot() {
+  return {
+    salary: state.salary,
+    overtimePct: state.overtimePct,
+    entries: state.entries,
+    goal: state.goal,
+    payments: state.payments,
+  };
+}
 
 function load() {
   try {
@@ -1325,6 +1497,9 @@ function load() {
     state.salary = typeof data.salary === 'number' ? data.salary : DEFAULT_STATE.salary;
     state.overtimePct = typeof data.overtimePct === 'number' ? data.overtimePct : DEFAULT_STATE.overtimePct;
     state.entries = (data.entries && typeof data.entries === 'object') ? data.entries : {};
+    const extras = JSON.parse(localStorage.getItem(EXTRAS_KEY)) || {};
+    state.goal = cleanGoal(extras.goal);
+    state.payments = cleanPayments(extras.payments);
   } catch (e) {
     console.warn('Load failed', e);
     // Unreadable data: keep the raw text aside before the next save replaces it.
@@ -1397,7 +1572,19 @@ function save() {
     entries: state.entries,
   };
   try {
+    const extras = JSON.stringify({ goal: state.goal, payments: state.payments });
+    const stored = localStorage.getItem(EXTRAS_KEY);
+    const previous = localStorage.getItem(STORAGE_KEY);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    if (stored !== extras && (stored !== null || state.goal || state.payments.length)) {
+      try {
+        localStorage.setItem(EXTRAS_KEY, extras);
+      } catch (e) {
+        if (previous === null) localStorage.removeItem(STORAGE_KEY);
+        else localStorage.setItem(STORAGE_KEY, previous);
+        throw e;
+      }
+    }
   } catch (e) {
     load();
     renderAll(false); // the text being typed stays, so that it can be copied
@@ -1660,6 +1847,8 @@ function renderToday(refill) {
     hint.textContent = '';
   }
 
+  renderTodayExtras();
+
   // Header info
   const r = ratesForMonth(d.getFullYear(), d.getMonth());
   document.getElementById('header-info').textContent =
@@ -1748,6 +1937,7 @@ function renderStatsMonth() {
     allKeys.push(y + '-' + pad(m + 1) + '-' + pad(d));
   }
   renderDaysList(allKeys);
+  renderMonthExtras(y, m, agg.total);
 }
 
 function renderStatsYear() {
@@ -1780,6 +1970,7 @@ function renderStatsYear() {
 
   // Months list
   renderMonthsList(y);
+  renderYearExtras(y, keys, agg);
 }
 
 function renderDaysList(keys) {
@@ -1847,7 +2038,7 @@ function renderMonthsList(year) {
     row.addEventListener('click', () => {
       state.statsPeriod = 'month';
       state.statsCursor = { y: year, m };
-      document.querySelectorAll('.period-btn').forEach(b =>
+      document.querySelectorAll('.period-btn[data-period]').forEach(b =>
         b.classList.toggle('active', b.dataset.period === 'month')
       );
       renderStats();
@@ -1874,8 +2065,9 @@ function openDayModal(k) {
   hoursInput.value = e.hours > 0 ? e.hours : '';
   document.getElementById('modal-day-note').value = e.note || '';
   syncModalStatusUI();
+  renderModalChips();
   document.getElementById('modal-day').classList.add('show');
-  setTimeout(() => hoursInput.focus(), 50);
+  if (!extrasOn()) setTimeout(() => hoursInput.focus(), 50);
 }
 
 function syncModalStatusUI() {
@@ -2049,6 +2241,478 @@ function switchView(name) {
 }
 
 /* =========================================================
+   EXTRA FEATURES, switched on with five taps on the title
+   ========================================================= */
+// Literal key: called before CALC_UNLOCK_KEY is declared.
+function extrasOn() { return localStorage.getItem('smartlab-calc-unlocked') === '1'; }
+const MONTHS_IN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле',
+  'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
+function keyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function addDays(k, n) { const d = keyToDate(k); d.setDate(d.getDate() + n); return keyOf(d); }
+function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return one;
+  return a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+}
+function lastDays(n) {
+  const list = [];
+  for (let i = 1; i <= n; i++) list.push(addDays(todayKey(), -i));
+  return list;
+}
+function topOf(values, limit) {
+  const count = new Map();
+  values.forEach(v => count.set(v, (count.get(v) || 0) + 1));
+  return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
+}
+
+// The four most frequent shift lengths of the last three months.
+function usualShiftLengths() {
+  const top = topOf(lastDays(90).map(entryHours).filter(h => h >= 4), 4).map(x => x[0]);
+  [8, 8.5, 9, 10].forEach(h => { if (top.length < 4 && !top.includes(h)) top.push(h); });
+  return top.sort((a, b) => a - b);
+}
+function splitNote(note) {
+  return note.split(/[;\n]+/).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
+}
+// Repeated note parts of the last four months, most frequent first,
+// in the spelling used most often.
+function usualNotes() {
+  const spellings = new Map();
+  lastDays(120).forEach(k => splitNote(entryNote(k)).forEach(p => {
+    if (p.length > 40) return;
+    const id = p.toLowerCase();
+    if (!spellings.has(id)) spellings.set(id, []);
+    spellings.get(id).push(p);
+  }));
+  return [...spellings.values()].filter(x => x.length >= 2)
+    .sort((a, b) => b.length - a.length).map(x => topOf(x, 1)[0][0]);
+}
+// Buttons are updated in place: replacing them between press and release loses the tap.
+function renderChips(box, items, onClick) {
+  while (box.children.length > items.length) box.lastChild.remove();
+  items.forEach(({ label, active, value }, i) => {
+    let b = box.children[i];
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button';
+      b.addEventListener('click', () => b.onPick());
+      box.appendChild(b);
+    }
+    b.className = 'chip' + (active ? ' active' : '');
+    if (b.textContent !== label) b.textContent = label;
+    b.onPick = () => onClick(value);
+  });
+}
+function renderInputChips(hoursField, hoursBox, noteField, noteBox, changed) {
+  const current = parseFloat(hoursField.value) || 0;
+  renderChips(hoursBox, usualShiftLengths().map(h =>
+    ({ label: String(h).replace('.', ','), active: h === current, value: h })), h => {
+    hoursField.value = h;
+    changed(hoursField);
+  });
+  const used = splitNote(noteField.value.toLowerCase());
+  renderChips(noteBox, usualNotes().filter(n => !used.includes(n.toLowerCase())).slice(0, 5)
+    .map(n => ({ label: n, value: n })), n => {
+    const text = noteField.value.trim().replace(/;$/, '');
+    const next = text ? text + '; ' + n : n;
+    if (next.length > 500) { showToast('Заметка слишком длинная'); return; }
+    noteField.value = next;
+    changed(noteField);
+  });
+}
+
+function renderTodayExtras() {
+  const hoursField = document.getElementById('hours-input');
+  const noteField = document.getElementById('note-input');
+  renderInputChips(hoursField, document.getElementById('quick-hours'),
+    noteField, document.getElementById('quick-notes'), field => {
+      field.dispatchEvent(new Event('input'));
+      renderToday(true);
+    });
+  renderMissedDays();
+}
+['hours-input', 'note-input'].forEach(id =>
+  document.getElementById(id).addEventListener('input', renderTodayExtras));
+['modal-day-hours', 'modal-day-note'].forEach(id =>
+  document.getElementById(id).addEventListener('input', renderModalChips));
+function renderModalChips() {
+  renderInputChips(document.getElementById('modal-day-hours'), document.getElementById('modal-quick-hours'),
+    document.getElementById('modal-day-note'), document.getElementById('modal-quick-notes'), renderModalChips);
+}
+
+/* ---- Days with no record in the last week ---- */
+const MISSED_HIDDEN_KEY = 'smartlab-missed-hidden';
+function missedDays() {
+  const first = Object.keys(state.entries).sort()[0];
+  if (!first) return [];
+  return lastDays(7).filter(k => k > first && !hasAnyEntry(k)).reverse();
+}
+function renderMissedDays() {
+  const days = missedDays();
+  const hidden = localStorage.getItem(MISSED_HIDDEN_KEY) === todayKey();
+  document.getElementById('missed-card').style.display = days.length && !hidden ? '' : 'none';
+  if (!days.length || hidden) return;
+  document.getElementById('missed-text').textContent =
+    days.length === 1 && days[0] === addDays(todayKey(), -1)
+      ? 'За вчера ничего не записано' : 'За эти дни ничего не записано';
+  const chips = days.map(k => {
+    const d = keyToDate(k);
+    return { label: DOW_SHORT[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS_GENITIVE[d.getMonth()], value: k };
+  });
+  chips.push({ label: 'Скрыть до завтра', value: null });
+  renderChips(document.getElementById('missed-days'), chips, k => {
+    if (k) { openDayModal(k); return; }
+    localStorage.setItem(MISSED_HIDDEN_KEY, todayKey());
+    renderMissedDays();
+  });
+}
+
+/* ---- Forecast ---- */
+// Average hours by day of week over the last 8 weeks, without vacation and
+// sick leave. Days with no record count as days off. null when there are too
+// few records to judge.
+function usualWeek() {
+  const first = Object.keys(state.entries).sort()[0];
+  const sum = Array(7).fill(0), count = Array(7).fill(0);
+  let recorded = 0;
+  lastDays(56).forEach(k => {
+    const status = entryStatus(k);
+    if (k < first || status === 'vacation' || status === 'sick') return;
+    const dow = keyToDate(k).getDay();
+    sum[dow] += entryHours(k);
+    count[dow]++;
+    if (hasAnyEntry(k)) recorded++;
+  });
+  return recorded < 14 ? null : sum.map((s, i) => (count[i] ? s / count[i] : 0));
+}
+// Records so far + usual hours on the days that have neither hours nor status.
+function forecastMonth(y, m) {
+  const week = usualWeek();
+  if (!week) return null;
+  const today = todayKey();
+  const days = new Date(y, m + 1, 0).getDate();
+  let pay = 0;
+  for (let i = 1; i <= days; i++) {
+    const d = new Date(y, m, i);
+    const k = keyOf(d);
+    const open = k >= today && !entryHours(k) && !entryStatus(k);
+    pay += payForEntry(k, open ? week[d.getDay()] : entryHours(k));
+  }
+  return pay;
+}
+function averageShiftPay() {
+  const shifts = lastDays(60).filter(k => entryHours(k) >= 4);
+  if (shifts.length < 5) return 0;
+  return shifts.reduce((a, k) => a + payForEntry(k, entryHours(k)), 0) / shifts.length;
+}
+
+/* ---- Month cards: forecast, goal, payments ---- */
+function addCard(box, title) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const t = document.createElement('div');
+  t.className = 'card-title';
+  t.textContent = title;
+  card.appendChild(t);
+  box.appendChild(card);
+  return card;
+}
+function addLine(card, label, value, strong) {
+  const line = document.createElement('div');
+  line.className = 'card-line' + (strong ? ' strong' : '');
+  [label, value].forEach(x => {
+    const span = document.createElement('span');
+    span.textContent = x.replace(' ₴', '\u00a0₴').replace('≈ ', '≈\u00a0');
+    line.appendChild(span);
+  });
+  card.appendChild(line);
+}
+function addNote(card, text) {
+  const n = document.createElement('div');
+  n.className = 'card-note';
+  n.textContent = text;
+  card.appendChild(n);
+}
+
+function renderMonthExtras(y, m, earned) {
+  document.getElementById('year-extras').textContent = '';
+  const box = document.getElementById('month-extras');
+  box.textContent = '';
+  const month = y + '-' + pad(m + 1);
+  const isCurrent = todayKey().startsWith(month);
+  const forecast = isCurrent ? forecastMonth(y, m) : null;
+
+  if (forecast !== null) {
+    const card = addCard(box, 'Прогноз');
+    addLine(card, 'К концу месяца выйдет примерно', '≈ ' + fmtMoney(Math.round(forecast / 100) * 100));
+    addNote(card, 'Если дальше работать как в последние 8 недель. Отмеченные отпуск и выходные учтены.');
+  }
+
+  if (state.goal && month <= todayKey().slice(0, 7)) {
+    const card = addCard(box, 'Цель');
+    addLine(card, fmtMoney(earned) + ' из ' + fmtMoney(state.goal), Math.floor(earned / state.goal * 100) + '%');
+    const bar = document.createElement('div');
+    bar.className = 'progress';
+    const fill = document.createElement('div');
+    fill.style.width = Math.min(100, earned / state.goal * 100) + '%';
+    bar.appendChild(fill);
+    card.appendChild(bar);
+    const left = state.goal - Math.round(earned);
+    if (left <= 0) addNote(card, 'Цель достигнута');
+    else if (isCurrent) {
+      const shift = averageShiftPay();
+      const n = shift ? Math.ceil(left / shift) : 0;
+      let text = 'Осталось ' + fmtMoney(left);
+      if (n) text += ', это примерно ' + n + ' ' + plural(n, 'смена', 'смены', 'смен');
+      if (forecast !== null) {
+        text += forecast >= state.goal ? '. По прогнозу успеваешь'
+          : '. По прогнозу не хватит примерно ' + fmtMoney(Math.min(left, Math.max(100, Math.round((state.goal - forecast) / 100) * 100)));
+      }
+      addNote(card, text);
+    } else addNote(card, 'Не хватило ' + fmtMoney(left));
+  }
+
+  const card = addCard(box, 'Выплаты за ' + MONTHS[m]);
+  const list = state.payments.filter(p => p.month === month).sort((a, b) => a.date.localeCompare(b.date));
+  const paid = list.reduce((a, p) => a + p.amount, 0);
+  list.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'pay-row';
+    const label = document.createElement('span');
+    label.textContent = p.date.slice(8) + '.' + p.date.slice(5, 7) + (p.note ? ' ' + p.note : '');
+    const sum = document.createElement('span');
+    sum.textContent = fmtMoney(p.amount);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'pay-del';
+    del.textContent = '×';
+    del.setAttribute('aria-label', 'Удалить выплату ' + fmtMoney(p.amount));
+    del.addEventListener('click', () => deletePayment(p));
+    row.append(label, sum, del);
+    card.appendChild(row);
+  });
+  if (list.length) {
+    addLine(card, 'Начислено', fmtMoney(earned));
+    addLine(card, 'Выдано', fmtMoney(paid));
+    const left = Math.round(earned) - Math.round(paid);
+    addLine(card, left >= 0 ? 'Осталось получить' : 'Выдано больше на', fmtMoney(Math.abs(left)), true);
+  } else addNote(card, 'Пока ничего не записано');
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'btn btn-secondary';
+  add.id = 'payment-add';
+  add.textContent = 'Записать выплату';
+  add.addEventListener('click', () => openPayment(month, m));
+  card.appendChild(add);
+
+  renderCalendar(y, m);
+}
+
+let paymentMonth = null;
+function openPayment(month, m) {
+  paymentMonth = month;
+  document.getElementById('payment-title').textContent = 'Выплата за ' + MONTHS[m];
+  document.getElementById('payment-amount').value = '';
+  document.getElementById('payment-date').value = todayKey();
+  document.getElementById('payment-note').value = '';
+  openModal('modal-payment');
+}
+document.getElementById('payment-save').addEventListener('click', () => {
+  const amount = parseFloat(document.getElementById('payment-amount').value);
+  const date = document.getElementById('payment-date').value;
+  if (!(amount > 0)) { showToast('Введи сумму'); return; }
+  if (!isDateKey(date)) { showToast('Выбери дату'); return; }
+  load();
+  state.payments.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+    month: paymentMonth,
+    date,
+    amount,
+    note: document.getElementById('payment-note').value.trim(),
+  });
+  save();
+  closeModal('modal-payment');
+  renderStats();
+  showToast('Записано');
+});
+// Deletes at once and offers to put the payment back.
+let deletedPayment = null;
+function deletePayment(p) {
+  load();
+  state.payments = state.payments.filter(x => x.id !== p.id);
+  save();
+  deletedPayment = p;
+  renderStats();
+  offerPaymentBack(p);
+}
+function offerPaymentBack(p) {
+  const card = document.getElementById('payment-add').parentNode;
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.className = 'text-link';
+  undo.textContent = 'Вернуть удалённую выплату ' + fmtMoney(p.amount);
+  undo.addEventListener('click', () => {
+    load();
+    if (deletedPayment && !state.payments.some(x => x.id === deletedPayment.id)) state.payments.push(deletedPayment);
+    try {
+      save();
+    } catch (e) {
+      offerPaymentBack(p);
+      return;
+    }
+    deletedPayment = null;
+    renderStats();
+  });
+  card.appendChild(undo);
+}
+
+/* ---- Goal ---- */
+function updateGoalDisplay() {
+  document.getElementById('goal-display').textContent = state.goal ? fmtMoney(state.goal) : 'нет';
+}
+document.getElementById('set-goal').addEventListener('click', () => {
+  document.getElementById('goal-input').value = state.goal || '';
+  openModal('modal-goal');
+});
+document.getElementById('goal-save').addEventListener('click', () => {
+  const raw = document.getElementById('goal-input').value.trim();
+  const v = raw === '' ? 0 : parseFloat(raw);
+  if (!(v >= 0)) { showToast('Введи сумму'); return; }
+  load();
+  state.goal = v;
+  save();
+  closeModal('modal-goal');
+  renderAll();
+  showToast(state.goal ? 'Цель сохранена, смотри в «Статистике»' : 'Цель убрана');
+});
+
+/* ---- Status for several days ---- */
+let periodStatus = 'vacation';
+function syncPeriodStatus() {
+  document.querySelectorAll('#period-status-grid .status-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.status === periodStatus));
+}
+document.getElementById('period-open').addEventListener('click', () => {
+  document.getElementById('period-from').value = todayKey();
+  document.getElementById('period-to').value = todayKey();
+  periodStatus = 'vacation';
+  syncPeriodStatus();
+  openModal('modal-period');
+});
+document.querySelectorAll('#period-status-grid .status-btn').forEach(b =>
+  b.addEventListener('click', () => { periodStatus = b.dataset.status; syncPeriodStatus(); }));
+document.getElementById('period-save').addEventListener('click', () => {
+  let from = document.getElementById('period-from').value;
+  let to = document.getElementById('period-to').value;
+  if (!isDateKey(from) || !isDateKey(to)) { showToast('Выбери обе даты'); return; }
+  if (from > to) [from, to] = [to, from];
+  if (addDays(from, 92) < to) { showToast('Можно отметить не больше трёх месяцев'); return; }
+  load();
+  let n = 0;
+  for (let k = from; k <= to; k = addDays(k, 1)) {
+    setEntry(k, entryHours(k), periodStatus === 'none' ? null : periodStatus, entryNote(k));
+    n++;
+  }
+  save();
+  closeModal('modal-period');
+  renderAll();
+  showToast((periodStatus === 'none' ? 'Статус убран: ' : 'Отмечено: ') + n + ' ' + plural(n, 'день', 'дня', 'дней'));
+});
+
+/* ---- Calendar ---- */
+const DAYS_VIEW_KEY = 'smartlab-days-view';
+const CAL_LABELS = { dayoff: 'вых', vacation: 'отп', sick: 'бол', holiday: 'праз' };
+function daysView() { return !extrasOn() || localStorage.getItem(DAYS_VIEW_KEY) === 'list' ? 'list' : 'calendar'; }
+function showDaysView(isMonth) {
+  const view = isMonth ? daysView() : 'list';
+  document.getElementById('days-view-tabs').style.display = isMonth ? '' : 'none';
+  document.getElementById('calendar').style.display = view === 'calendar' ? '' : 'none';
+  document.getElementById('days-list').style.display = view === 'list' ? '' : 'none';
+  document.querySelectorAll('.days-view-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.daysView === view));
+}
+document.querySelectorAll('.days-view-btn').forEach(b => b.addEventListener('click', () => {
+  localStorage.setItem(DAYS_VIEW_KEY, b.dataset.daysView);
+  showDaysView(true);
+}));
+function renderCalendar(y, m) {
+  const cal = document.getElementById('calendar');
+  cal.textContent = '';
+  ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].forEach((n, i) => {
+    const h = document.createElement('div');
+    h.className = 'cal-dow' + (i > 4 ? ' we' : '');
+    h.textContent = n;
+    cal.appendChild(h);
+  });
+  const days = new Date(y, m + 1, 0).getDate();
+  for (let i = 1; i <= days; i++) {
+    const d = new Date(y, m, i);
+    const k = keyOf(d);
+    const e = getEntry(k);
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'cal-day' + (isWeekend(d) ? ' we' : '') + (e.status ? ' ' + e.status : e.hours ? ' work' : '') +
+      (k === todayKey() ? ' today' : '');
+    if (i === 1) cell.style.gridColumnStart = (d.getDay() + 6) % 7 + 1;
+    const add = (cls, text) => {
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = text;
+      cell.appendChild(span);
+    };
+    add('cal-num', i);
+    if (e.hours) add('cal-hours' + (e.hours > HOURS_PER_DAY ? ' over' : ''), String(+e.hours.toFixed(1)).replace('.', ','));
+    if (e.status) add('cal-label', CAL_LABELS[e.status]);
+    if (e.note) add('cal-dot', '');
+    cell.setAttribute('aria-label', i + ' ' + MONTHS_GENITIVE[m] + (e.hours ? ', ' + fmtHours(e.hours) : '') +
+      (e.status ? ', ' + STATUS_LABELS[e.status].short : '') + (e.note ? ', есть заметка' : ''));
+    cell.addEventListener('click', () => openDayModal(k));
+    cal.appendChild(cell);
+  }
+  showDaysView(true);
+}
+
+/* ---- Year summary ---- */
+function renderYearExtras(y, keys, agg) {
+  document.getElementById('month-extras').textContent = '';
+  showDaysView(false);
+  const box = document.getElementById('year-extras');
+  box.textContent = '';
+  const worked = keys.filter(k => entryHours(k) > 0);
+  const paid = state.payments.filter(p => p.month.startsWith(y + '-')).reduce((a, p) => a + p.amount, 0);
+  if (!worked.length && !paid) return;
+  const card = addCard(box, 'Итоги ' + y + ' года');
+  if (worked.length) {
+    addLine(card, 'Рабочих дней', String(worked.length));
+
+    const byMonth = Array(12).fill(0);
+    worked.forEach(k => { byMonth[+k.slice(5, 7) - 1] += entryHours(k); });
+    const top = byMonth.indexOf(Math.max(...byMonth));
+    addLine(card, 'Больше всего часов', 'в ' + MONTHS_IN[top] + ', ' + fmtHours(byMonth[top]));
+
+    let best = 0, bestEnd = null, run = 0, prev = null;
+    worked.forEach(k => {
+      run = prev && addDays(prev, 1) === k ? run + 1 : 1;
+      if (run > best) { best = run; bestEnd = k; }
+      prev = k;
+    });
+    const short = k => k.slice(8) + '.' + k.slice(5, 7);
+    addLine(card, 'Дольше всего без выходных', best + ' ' + plural(best, 'день', 'дня', 'дней') +
+      (best > 1 ? ', ' + short(addDays(bestEnd, 1 - best)) + '–' + short(bestEnd) : ''));
+
+    const longest = worked.reduce((a, k) => (entryHours(k) > entryHours(a) ? k : a));
+    addLine(card, 'Самая длинная смена', fmtHours(entryHours(longest)) + ', ' + short(longest));
+    const vacation = keys.filter(k => entryStatus(k) === 'vacation').length;
+    if (vacation) addLine(card, 'В отпуске', vacation + ' ' + plural(vacation, 'день', 'дня', 'дней'));
+  }
+  if (paid) {
+    addLine(card, 'Выдано', fmtMoney(paid));
+    const left = Math.round(agg.total) - Math.round(paid);
+    addLine(card, left >= 0 ? 'Не отмечено выплатами' : 'Выдано больше на', fmtMoney(Math.abs(left)));
+  }
+}
+
+/* =========================================================
    WIRING
    ========================================================= */
 document.querySelectorAll('.tab').forEach(t => {
@@ -2119,7 +2783,7 @@ document.getElementById('reset-link').addEventListener('click', () => {
 });
 
 // Stats period
-document.querySelectorAll('.period-btn').forEach(b => {
+document.querySelectorAll('.period-btn[data-period]').forEach(b => {
   b.addEventListener('click', () => {
     const p = b.dataset.period;
     state.statsPeriod = p;
@@ -2127,7 +2791,7 @@ document.querySelectorAll('.period-btn').forEach(b => {
     state.statsCursor = p === 'month'
       ? { y: now.getFullYear(), m: now.getMonth() }
       : { y: now.getFullYear() };
-    document.querySelectorAll('.period-btn').forEach(x =>
+    document.querySelectorAll('.period-btn[data-period]').forEach(x =>
       x.classList.toggle('active', x.dataset.period === p)
     );
     renderStats();
@@ -2156,11 +2820,13 @@ document.getElementById('stats-next').addEventListener('click', () => {
 // Settings: salary
 /* ---- Pay calculator (hidden in settings, stores nothing) ----
    The settings row is hidden by default. Five quick taps on the app title
-   toggle it; the choice is remembered on this device only. */
+   toggle it together with the other extra features; the choice is
+   remembered on this device only. */
 const CALC_UNLOCK_KEY = 'smartlab-calc-unlocked';
 function applyCalcVisibility() {
-  document.getElementById('set-calc').style.display =
-    localStorage.getItem(CALC_UNLOCK_KEY) === '1' ? '' : 'none';
+  const on = localStorage.getItem(CALC_UNLOCK_KEY) === '1';
+  document.getElementById('set-calc').style.display = on ? '' : 'none';
+  document.documentElement.classList.toggle('extras-off', !on);
 }
 applyCalcVisibility();
 (function () {
@@ -2175,7 +2841,9 @@ applyCalcVisibility();
     if (on) localStorage.setItem(CALC_UNLOCK_KEY, '1');
     else localStorage.removeItem(CALC_UNLOCK_KEY);
     applyCalcVisibility();
-    showToast(on ? 'Калькулятор ЗП включён в Настройках' : 'Калькулятор ЗП скрыт');
+    renderAll();
+    if (on) openModal('modal-news');
+    else showToast('Дополнительные функции скрыты');
   });
 })();
 
@@ -2275,9 +2943,7 @@ function buildBackup() {
     app: 'smartlab',
     version: 1,
     createdAt: new Date().toISOString(),
-    salary: state.salary,
-    overtimePct: state.overtimePct,
-    entries: state.entries,
+    ...snapshot(),
   });
 }
 // .txt because browsers refuse to share .json files.
@@ -2291,20 +2957,37 @@ function markBackupDone() {
 // Data as it was before the last restore; can be brought back for three days.
 // before: stateText() taken before the change. If the write fails, the previous undo copy stays.
 function writeWithUndo(before, write) {
+  const { goal, payments, ...main } = JSON.parse(before);
+  const at = Date.now();
   const previous = localStorage.getItem(PRERESTORE_KEY);
-  localStorage.setItem(PRERESTORE_KEY, '{"at":' + Date.now() + ',"data":' + before + '}');
-  try {
-    write();
-  } catch (e) {
+  const previousExtras = localStorage.getItem(EXTRAS_PRERESTORE_KEY);
+  const putBack = () => {
     if (previous) localStorage.setItem(PRERESTORE_KEY, previous);
     else localStorage.removeItem(PRERESTORE_KEY);
+    if (previousExtras) localStorage.setItem(EXTRAS_PRERESTORE_KEY, previousExtras);
+    else localStorage.removeItem(EXTRAS_PRERESTORE_KEY);
+  };
+  try {
+    localStorage.setItem(PRERESTORE_KEY, JSON.stringify({ at, data: main }));
+    if (extrasOn() || goal || payments.length || previousExtras !== null) {
+      localStorage.setItem(EXTRAS_PRERESTORE_KEY, JSON.stringify({ at, data: { goal, payments } }));
+    }
+    write();
+  } catch (e) {
+    putBack();
     throw e;
   }
 }
 function readBeforeRestore() {
   try {
+    const fresh = kept => kept && kept.data && Date.now() - kept.at < 3 * 24 * 3600 * 1000;
     const kept = JSON.parse(localStorage.getItem(PRERESTORE_KEY));
-    return kept && kept.data && Date.now() - kept.at < 3 * 24 * 3600 * 1000 ? kept.data : null;
+    if (!fresh(kept)) return null;
+    const extras = JSON.parse(localStorage.getItem(EXTRAS_PRERESTORE_KEY));
+    if (!fresh(extras)) return kept.data;
+    // paired: both copies come from the same restore. Otherwise a copy of the
+    // app without payments restored since, and payments must not go back.
+    return { ...kept.data, goal: extras.data.goal, payments: extras.data.payments, paired: extras.at === kept.at };
   } catch (e) {
     return null;
   }
@@ -2312,7 +2995,10 @@ function readBeforeRestore() {
 function updateBackupRows() {
   const last = localStorage.getItem(LAST_BACKUP_KEY);
   const undo = readBeforeRestore();
-  if (!undo) localStorage.removeItem(PRERESTORE_KEY);
+  if (!undo) {
+    localStorage.removeItem(PRERESTORE_KEY);
+    localStorage.removeItem(EXTRAS_PRERESTORE_KEY);
+  }
   document.getElementById('backup-last').textContent =
     /^\d{4}-\d{2}-\d{2}$/.test(last || '') ? last.split('-').reverse().join('.') : 'ещё не было';
   document.getElementById('set-undo-restore').style.display = undo ? '' : 'none';
@@ -2327,7 +3013,7 @@ document.getElementById('set-backup').addEventListener('click', () => {
   const file = backupFile();
   document.getElementById('backup-info').textContent =
     'В копии: дней — ' + Object.keys(state.entries).length +
-    ', заметок — ' + countNotes(state.entries) + ', ставка и надбавка. ' +
+    ', заметок — ' + countNotes(state.entries) + (extrasOn() ? ', выплат — ' + state.payments.length + ', ставка, надбавка и цель. ' : ', ставка и надбавка. ') +
     'Отправь её себе, например в Telegram: если телефон потеряется, записи можно будет вернуть.';
   document.getElementById('backup-share').style.display =
     (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) ? '' : 'none';
@@ -2405,7 +3091,7 @@ function parseBackup(text) {
       note: typeof note === 'string' ? note.trim() : '',
     };
   };
-  const result = { salary: null, overtimePct: null, days };
+  const result = { salary: null, overtimePct: null, goal: 0, payments: null, days };
   if (text.startsWith('{')) {
     const data = JSON.parse(text);
     if (data.app !== 'smartlab' || !data.entries || typeof data.entries !== 'object') throw new Error('format');
@@ -2418,6 +3104,8 @@ function parseBackup(text) {
     if (typeof data.overtimePct === 'number' && data.overtimePct >= 0 && data.overtimePct <= 200) {
       result.overtimePct = data.overtimePct;
     }
+    result.goal = cleanGoal(data.goal);
+    if (Array.isArray(data.payments)) result.payments = cleanPayments(data.payments);
   } else {
     const rows = parseCsv(text);
     const head = rows.shift() || [];
@@ -2483,31 +3171,32 @@ function offerRestore(text) {
 }
 function showRestoreChoice() {
   pendingRestore.seenState = stateText();
-  const { days, salary } = pendingRestore;
+  const { days, salary, goal, payments } = pendingRestore;
   const keys = Object.keys(days).sort();
   const ru = k => k.split('-').reverse().join('.');
   const miss = missingFrom(days);
-  const isEmpty = !Object.keys(state.entries).length;
+  const isEmpty = !Object.keys(state.entries).length && !state.payments.length && !state.goal;
   const inFile = 'В файле дней: ' + keys.length + ' (' + ru(keys[0]) + ' – ' + ru(keys[keys.length - 1]) +
-    '), заметок: ' + countNotes(days) + '.';
+    '), заметок: ' + countNotes(days) + (payments && extrasOn() ? ', выплат: ' + payments.length : '') + '.';
+  const newPayments = (payments || []).filter(p => !state.payments.some(x => x.id === p.id)).length;
   document.getElementById('restore-merge').style.display = isEmpty ? 'none' : '';
   const replaceBtn = document.getElementById('restore-replace');
   replaceBtn.textContent = isEmpty ? 'Восстановить' : 'Заменить всё';
   replaceBtn.className = 'btn ' + (isEmpty ? 'btn-primary' : 'btn-danger');
   document.getElementById('restore-info').innerHTML = isEmpty
-    ? inFile + (salary ? '<br>Ставка и надбавка тоже восстановятся.'
+    ? inFile + (salary ? '<br>' + (goal && extrasOn() ? 'Ставка, надбавка и цель' : 'Ставка и надбавка') + ' тоже восстановятся.'
       : '<br>Ставки в этом файле нет, проверь её в «Настройках».')
     : inFile + '<br>Сейчас в приложении дней: ' +
-    Object.keys(state.entries).length + ', заметок: ' + countNotes(state.entries) + '.<br><br>' +
+    Object.keys(state.entries).length + ', заметок: ' + countNotes(state.entries) + (extrasOn() ? ', выплат: ' + state.payments.length : '') + '.<br><br>' +
     '<b>Добавить недостающее</b> — добавит дней: ' + miss.newDays + ', заметок в существующие дни: ' +
-    miss.newNotes + '. Остальное, в том числе ставка, не изменится.<br><br>' +
+    miss.newNotes + (newPayments && extrasOn() ? ', выплат: ' + newPayments : '') + '. Остальное, в том числе ставка' + (extrasOn() ? ' и цель' : '') + ', не изменится.<br><br>' +
     '<b>Заменить всё</b> — удалит нынешние записи и поставит те, что в файле' +
-    (salary ? ', вместе со ставкой и надбавкой' : '') + '.';
+    (salary ? ', вместе со ставкой и надбавкой' : '') + (payments && extrasOn() ? ', выплатами и целью' : '') + '.';
   restoreStep(true);
 }
 function applyRestore(replace) {
   if (!pendingRestore) return;
-  const { days, salary, overtimePct } = pendingRestore;
+  const { days, salary, overtimePct, goal, payments } = pendingRestore;
   load();
   if (stateText() !== pendingRestore.seenState) {
     showRestoreChoice();
@@ -2519,6 +3208,9 @@ function applyRestore(replace) {
     state.entries = {};
     if (salary !== null) state.salary = salary;
     if (overtimePct !== null) state.overtimePct = overtimePct;
+    if (payments && extrasOn()) { state.payments = payments; state.goal = goal; }
+  } else if (payments && extrasOn()) {
+    payments.forEach(p => { if (!state.payments.some(x => x.id === p.id)) state.payments.push(p); });
   }
   Object.keys(days).forEach(k => {
     const b = days[k];
@@ -2575,7 +3267,23 @@ document.getElementById('set-undo-restore').addEventListener('click', () => {
   if (!before) { updateBackupRows(); return; }
   load();
   try {
-    writeWithUndo(stateText(), () => localStorage.setItem(STORAGE_KEY, JSON.stringify(before)));
+    writeWithUndo(stateText(), () => {
+      state.salary = before.salary;
+      state.overtimePct = before.overtimePct;
+      state.entries = before.entries;
+      // An undo copy made by v16 has no payments: those stay as they are.
+      if (before.payments && before.paired) {
+        state.payments = cleanPayments(before.payments);
+        state.goal = cleanGoal(before.goal);
+      } else if (before.payments) {
+        // Not from the same restore: only add what is missing, never remove.
+        cleanPayments(before.payments).forEach(x => {
+          if (!state.payments.some(y => y.id === x.id)) state.payments.push(x);
+        });
+        state.goal = state.goal || cleanGoal(before.goal);
+      }
+      save();
+    });
   } catch (e) {
     showToast('Не удалось: нет места в памяти телефона', 5000);
     return;
@@ -2693,10 +3401,12 @@ document.getElementById('set-clear').addEventListener('click', () => {
   if (!confirm('Удалить ВСЕ данные? Это нельзя отменить.')) return;
   load();
   state.entries = {};
+  state.payments = [];
+  state.goal = 0;
   save();
   localStorage.removeItem(PRERESTORE_KEY);
-  updateBackupRows();
-  renderToday();
+  localStorage.removeItem(EXTRAS_PRERESTORE_KEY);
+  renderAll();
   renderStats();
   showToast('Все данные удалены');
 });
@@ -2821,10 +3531,11 @@ function updateSettingsDisplay() {
 }
 
 function stateText() {
-  return JSON.stringify({ salary: state.salary, overtimePct: state.overtimePct, entries: state.entries });
+  return JSON.stringify(snapshot());
 }
 function renderAll(refill = true) {
   updateSettingsDisplay();
+  updateGoalDisplay();
   updateBackupRows();
   renderToday(refill);
   if (document.getElementById('view-stats').classList.contains('active')) renderStats();
@@ -2849,7 +3560,7 @@ function onResume() {
   renderAll();
 }
 window.addEventListener('storage', (e) => {
-  if (e.key === STORAGE_KEY) refreshFromStorage();
+  if (e.key === STORAGE_KEY || e.key === EXTRAS_KEY) refreshFromStorage();
 });
 window.addEventListener('pageshow', onResume);
 document.addEventListener('visibilitychange', () => {
